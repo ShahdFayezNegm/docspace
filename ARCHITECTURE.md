@@ -1,15 +1,14 @@
-
 # DocSpace - Architecture Note
 
 ## 1. Overview
 
-DocSpace is a lightweight document management application built with a React frontend and a Node.js/Express backend.
+DocSpace is a lightweight document management application built with React and Vite, with Supabase providing cloud document persistence.
 
 The application allows users to create, edit, rename, delete, and import documents.
 
 ## 2. Architecture
 
-The application follows a simple client-server architecture.
+The production application uses a React frontend connected directly to Supabase.
 
 ```text
 User
@@ -17,14 +16,16 @@ User
   v
 React Frontend (Vite)
   |
-  | HTTP Requests (Fetch API)
+  | Supabase Client
   v
-Express Backend (Node.js)
+Supabase Data API
   |
   v
-JSON File Storage
-(documents.json)
+PostgreSQL Database
+(documents table)
 ```
+
+The repository also includes a Node.js/Express backend used for local API development and automated testing.
 
 ## 3. Frontend
 
@@ -34,11 +35,11 @@ The frontend is responsible for:
 - Providing rich text editing using Tiptap.
 - Handling document creation, renaming, and deletion.
 - Importing TXT and Markdown files.
-- Sending document changes to the backend.
+- Communicating with Supabase for document persistence.
 
 ## 4. Backend
 
-The Express API provides:
+The repository includes an Express API that provides:
 - GET /api/documents
 - POST /api/documents
 - PUT /api/documents/:id
@@ -46,13 +47,24 @@ The Express API provides:
 
 The backend validates required document titles and generates unique document IDs.
 
+Note: The production frontend currently uses Supabase directly rather than these Express endpoints.
+
 ## 5. Data Persistence
 
-Documents are stored in a JSON file named `documents.json`.
+The production application stores documents in a Supabase PostgreSQL table named `documents`.
 
-The frontend loads documents from the backend when the application starts.
+The table includes:
+- id
+- title
+- content
+- created_at
+- updated_at
 
-Document changes are sent to the backend through HTTP requests.
+The frontend loads documents from Supabase and saves document changes to the database.
+
+Document content is stored as HTML to preserve rich text formatting.
+
+Row Level Security (RLS) is enabled. However, the current demo policy allows public access to documents. Authentication and private per-user access policies have not been implemented.
 
 ## 6. Rich Text Editing
 
@@ -84,10 +96,23 @@ Current automated tests verify:
 - API health endpoint.
 - Validation of document creation requests.
 
-## 9. Future Improvements
+Two backend tests passed successfully.
 
-- Database integration.
+The production frontend has also been manually tested for document creation, cloud saving, and persistence after refreshing the page.
+
+## 9. Deployment
+
+The frontend is deployed on Vercel:
+
+https://docspace-app.vercel.app/
+
+Supabase provides the production database.
+
+## 10. Future Improvements
+
 - User authentication.
+- Secure per-user document access.
 - Persistent sharing and access control.
-- Real-time collaboration using WebSockets.
-- Production deployment and improved security.
+- Real-time collaboration using WebSockets or Supabase Realtime.
+- Automated frontend and end-to-end tests.
+- Improved database security policies.

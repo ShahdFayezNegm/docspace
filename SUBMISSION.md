@@ -1,13 +1,22 @@
-
 # DocSpace - Assignment Submission
 
 ## Project Overview
 
-DocSpace is a lightweight document editor built using React, Vite, Node.js, and Express.
+DocSpace is a lightweight document editor built with React and Vite, with Supabase used for cloud document persistence.
 
 ## Source Code
 
 The complete source code is included in this submission folder.
+
+GitHub Repository:  
+https://github.com/ShahdFayezNegm/docspace
+
+## Live Deployment
+
+Live Application:  
+https://docspace-app.vercel.app/
+
+The production deployment is hosted on Vercel.
 
 ## Documentation
 
@@ -23,8 +32,9 @@ The complete source code is included in this submission folder.
 - Delete documents.
 - Rich text formatting.
 - Import TXT and Markdown files.
-- Backend document persistence.
-- Automatic saving through the API.
+- Cloud document persistence using Supabase.
+- Automatic saving.
+- Document content remains available after refreshing the page.
 
 ## Automated Tests
 
@@ -41,17 +51,24 @@ cd server
 npm test
 ```
 
+Note: These tests cover the Express backend API. The production frontend uses Supabase for document persistence.
+
 ## Known Limitations
 
 - Authentication is not implemented.
-- Sharing is a session-only demonstration.
+- Sharing is a session-only demonstration and does not provide real user authentication or secure per-user permissions.
 - Real-time collaboration is not implemented.
-- The backend currently uses local JSON file storage.
-- Production deployment is not completed yet.
+- The current Supabase demo database policy allows public access to documents. It is not suitable for private or sensitive documents.
+- Automated end-to-end tests for the production application have not been implemented.
 
-## Deployment
+## Verification
 
-Live deployment URL: Not available yet.
+The deployed application was manually tested.
+
+- Created a document.
+- Entered document content.
+- Confirmed the "Saved to cloud" status.
+- Refreshed the page and confirmed that the document and its content remained available.
 
 ## Demo Video
 
@@ -59,4 +76,4 @@ Video walkthrough URL: To be added.
 
 ## Screenshots
 
-Screenshots of the application will be included in the submission folder.
+Application screenshots will be included in the submission folder.

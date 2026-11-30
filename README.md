@@ -1,7 +1,10 @@
-
 # DocSpace
 
-A lightweight document editor built with React and Node.js.
+A lightweight document editor built with React, Vite, and Supabase.
+
+**Live Application:** https://docspace-app.vercel.app/
+
+**GitHub Repository:** https://github.com/ShahdFayezNegm/docspace
 
 ## Features
 
@@ -11,7 +14,7 @@ A lightweight document editor built with React and Node.js.
 - Headings and bullet/numbered lists.
 - Import TXT and Markdown files.
 - Delete documents.
-- Automatic saving to the backend.
+- Automatic saving to Supabase.
 - Document persistence after page refresh.
 - Demo sharing interface (session-only, not persistent).
 
@@ -22,13 +25,17 @@ A lightweight document editor built with React and Node.js.
 - Vite
 - Tiptap
 - Lucide React
+- Supabase JavaScript Client
 
-### Backend
+### Database
+- Supabase
+- PostgreSQL
+- Row Level Security (RLS)
+
+### Backend and Testing
 - Node.js
 - Express
-- JSON file storage
-
-### Testing
+- JSON file storage for the local backend
 - Jest
 - Supertest
 
@@ -38,37 +45,49 @@ A lightweight document editor built with React and Node.js.
 docspace/
 ├── client/
 │   ├── src/
-│   └── package.json
+│   │   ├── App.jsx
+│   │   └── supabase.js
+│   ├── package.json
+│   └── .env.example
 ├── server/
 │   ├── index.js
 │   ├── index.test.js
-│   ├── documents.json
 │   └── package.json
-└── README.md
+├── README.md
+├── ARCHITECTURE.md
+├── AI_WORKFLOW.md
+└── SUBMISSION.md
 ```
 
 ## Requirements
 
 - Node.js
 - npm
+- A Supabase project for cloud persistence
 
 ## Installation
 
-### 1. Backend
+### 1. Clone the repository
 
 ```bash
-cd server
-npm install
-npm start
+git clone https://github.com/ShahdFayezNegm/docspace.git
+cd docspace
 ```
 
-The backend runs at:
+### 2. Configure Supabase
 
-http://localhost:3001
+Create a Supabase project and configure the required `documents` table.
 
-### 2. Frontend
+Create a `client/.env` file with:
 
-Open another terminal:
+```env
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_ANON_KEY=your_supabase_publishable_key
+```
+
+Use your own Supabase project URL and publishable key. Never expose a Supabase secret key in frontend environment variables.
+
+### 3. Install and run the frontend
 
 ```bash
 cd client
@@ -80,6 +99,22 @@ Open the Vite URL shown in your terminal, usually:
 
 http://localhost:5173
 
+### 4. Run the local Express backend (optional)
+
+Open another terminal:
+
+```bash
+cd server
+npm install
+npm start
+```
+
+The local Express backend runs at:
+
+http://localhost:3001
+
+Note: The production frontend uses Supabase directly for document persistence rather than the Express API.
+
 ## Running Tests
 
 From the server directory:
@@ -88,7 +123,9 @@ From the server directory:
 npm test
 ```
 
-## API Endpoints
+The current backend test suite contains two tests.
+
+## Local Backend API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -97,24 +134,38 @@ npm test
 | PUT | /api/documents/:id | Update a document |
 | DELETE | /api/documents/:id | Delete a document |
 
+These endpoints belong to the local Express backend.
+
 ## Data Storage
 
-Documents are stored in `server/documents.json`.
+The production application stores documents in a Supabase PostgreSQL database.
 
-The backend is the source of truth for document persistence.
+Document content is stored as HTML to preserve rich text formatting.
+
+The local Express backend uses JSON file storage for its own API implementation and tests.
+
+## Deployment
+
+The frontend is deployed using Vercel:
+
+https://docspace-app.vercel.app/
+
+Supabase provides the production database.
 
 ## Known Limitations
 
-- The backend currently uses local JSON file storage.
 - Authentication and multi-user access control are not implemented.
+- The current Supabase demo policy allows public access to documents. Do not store private or sensitive information.
 - Sharing is a session-only frontend demonstration.
 - Real-time collaborative editing is not implemented.
 - Only TXT and Markdown file imports are supported.
+- Automated end-to-end frontend tests are not implemented.
 
 ## Future Improvements
 
 - User authentication and authorization.
+- Secure per-user document access.
 - Persistent document sharing and permissions.
 - Real-time collaboration.
-- Database integration.
-- Production deployment.
+- Automated frontend and end-to-end tests.
+- Improved database security policies.
