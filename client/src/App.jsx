@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -8,26 +8,15 @@ import {
   Underline as UnderlineIcon, List, ListOrdered,
   Heading1, Heading2, Trash2, Upload, Check
 } from "lucide-react";
+import { supabase } from "./supabase";
 import "./App.css";
 
-const initialDocs = [
-  {
-    id: "1",
-    title: "Welcome to DocSpace",
-    content: "<h1>Welcome to DocSpace 👋</h1><p>Your workspace for creating and sharing documents.</p><h2>Getting started</h2><ul><li>Create your first document</li><li>Format your content</li><li>Share with your team</li></ul>"
-  }
-];
-
 function App() {
-  const [docs, setDocs] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("docspace-docs")) || initialDocs;
-    } catch {
-      return initialDocs;
-    }
-  });
-
-  const [activeId, setActiveId] = useState("1");
+  const [docs, setDocs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [activeId, setActiveId] = useState(null);
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
   const [search, setSearch] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -37,41 +26,46 @@ function App() {
   const activeDoc = docs.find(d => d.id === activeId) || docs[0];
 
   useEffect(() => {
-    localStorage.setItem("docspace-docs", JSON.stringify(docs));
-  }, [docs]);
+    async function loadDocuments() {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("documents")
+        .select("*")
+        .order("updated_at", { ascending: false });
 
-useEffect(() => {
-  async function syncDocuments() {
-    try {
-      const response = await fetch(
-        "http://localhost:3001/api/documents"
-      );
-
-      if (!response.ok) {
-        throw new Error("Could not load documents");
+      if (error) {
+        console.error("Load error:", error);
+        alert("Could not load documents from the cloud: " + error.message);
+        setLoading(false);
+        return;
       }
 
-      const serverDocs = await response.json();
+      let loadedDocs = data || [];
+      if (loadedDocs.length === 0) {
+        const { data: newDoc, error: insertError } = await supabase
+          .from("documents")
+          .insert({
+            title: "Welcome to DocSpace",
+            content: "<h1>Welcome to DocSpace 👋</h1><p>Your workspace for creating and sharing documents.</p><h2>Getting started</h2><ul><li>Create your first document</li><li>Format your content</li><li>Share with your team</li></ul>"
+          })
+          .select()
+          .single();
 
-      setDocs(serverDocs);
-
-      if (serverDocs.length > 0) {
-        setActiveId(currentId =>
-          serverDocs.some(doc => doc.id === currentId)
-            ? currentId
-            : serverDocs[0].id
-        );
+        if (insertError) {
+          console.error("Starter document error:", insertError);
+          alert("Could not create the starter document: " + insertError.message);
+          setLoading(false);
+          return;
+        }
+        loadedDocs = [newDoc];
       }
 
-      console.log("Documents loaded from server!");
-    } catch (error) {
-      console.error("Sync error:", error);
-      alert("Could not connect to DocSpace server.");
+      setDocs(loadedDocs);
+      setActiveId(loadedDocs[0].id);
+      setLoading(false);
     }
-  }
-
-  syncDocuments();
-}, []);
+    loadDocuments();
+  }, []);
 
   const editor = useEditor({
     extensions: [StarterKit, Underline],
@@ -81,22 +75,19 @@ onUpdate: ({ editor }) => {
   setSaved(false);
 
   const content = editor.getHTML();
+  const documentId = activeIdRef.current;
+  if (!documentId) return;
 
   setDocs(prev => prev.map(d =>
-    d.id === activeId ? { ...d, content } : d
+    d.id === documentId ? { ...d, content } : d
   ));
 
-  fetch(`http://localhost:3001/api/documents/${activeId}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ content })
-  })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error("Could not save document");
-      }
+  supabase
+    .from("documents")
+    .update({ content, updated_at: new Date().toISOString() })
+    .eq("id", documentId)
+    .then(({ error }) => {
+      if (error) throw error;
       setSaved(true);
     })
     .catch(error => {
@@ -109,109 +100,67 @@ onUpdate: ({ editor }) => {
 
   useEffect(() => {
     if (editor && activeDoc) {
-      editor.commands.setContent(activeDoc.content || "");
+      editor.commands.setContent(activeDoc.content || "", { emitUpdate: false });
     }
   }, [activeId, editor]);
 
   
 async function createDocument() {
-  try {
-    const response = await fetch(
-      "http://localhost:3001/api/documents",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          title: "Untitled document",
-          content: "<p>Start writing your document...</p>"
-        })
-      }
-    );
+  const { data: doc, error } = await supabase
+    .from("documents")
+    .insert({ title: "Untitled document", content: "<p>Start writing your document...</p>" })
+    .select()
+    .single();
 
-    if (!response.ok) {
-      throw new Error("Could not create document");
-    }
-
-    const doc = await response.json();
-
-    setDocs(prev => [...prev, doc]);
-    setActiveId(doc.id);
-  } catch (error) {
+  if (error) {
     console.error("Create error:", error);
-    alert("Could not create document. Please try again.");
+    alert("Could not create document: " + error.message);
+    return;
   }
+
+  setDocs(prev => [doc, ...prev]);
+  setActiveId(doc.id);
+  setSaved(true);
 }
-  
+
 async function renameDocument() {
   const title = prompt("Enter document name:", activeDoc.title);
-
   if (!title?.trim()) return;
 
-  try {
-    const response = await fetch(
-      `http://localhost:3001/api/documents/${activeId}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          title: title.trim()
-        })
-      }
-    );
+  const { data: updatedDoc, error } = await supabase
+    .from("documents")
+    .update({ title: title.trim(), updated_at: new Date().toISOString() })
+    .eq("id", activeId)
+    .select()
+    .single();
 
-    if (!response.ok) {
-      throw new Error("Could not rename document");
-    }
-
-    const updatedDoc = await response.json();
-
-    setDocs(prev => prev.map(d =>
-      d.id === activeId ? updatedDoc : d
-    ));
-  } catch (error) {
+  if (error) {
     console.error("Rename error:", error);
-    alert("Could not rename document.");
+    alert("Could not rename document: " + error.message);
+    return;
   }
+
+  setDocs(prev => prev.map(d => d.id === activeId ? updatedDoc : d));
 }
 
-  
 async function deleteDocument(id) {
   if (docs.length === 1) {
     return alert("Keep at least one document.");
   }
-
   if (!confirm("Delete this document?")) return;
 
-  try {
-    const response = await fetch(
-      `http://localhost:3001/api/documents/${id}`,
-      {
-        method: "DELETE"
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Could not delete document");
-    }
-
-    const next = docs.filter(d => d.id !== id);
-
-    setDocs(next);
-
-    if (activeId === id) {
-      setActiveId(next[0].id);
-    }
-  } catch (error) {
+  const { error } = await supabase.from("documents").delete().eq("id", id);
+  if (error) {
     console.error("Delete error:", error);
-    alert("Could not delete document.");
+    alert("Could not delete document: " + error.message);
+    return;
   }
+
+  const next = docs.filter(d => d.id !== id);
+  setDocs(next);
+  if (activeId === id) setActiveId(next[0].id);
 }
 
-  
 function importFile(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -235,25 +184,16 @@ function importFile(event) {
           .replace(/\n/g, "<br>") +
         "</p>";
 
-      const response = await fetch(
-        "http://localhost:3001/api/documents",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            title: file.name.replace(/\.(txt|md)$/i, ""),
-            content
-          })
-        }
-      );
+      const { data: doc, error } = await supabase
+        .from("documents")
+        .insert({
+          title: file.name.replace(/\.(txt|md)$/i, ""),
+          content
+        })
+        .select()
+        .single();
 
-      if (!response.ok) {
-        throw new Error("Could not import document");
-      }
-
-      const doc = await response.json();
+      if (error) throw error;
 
       setDocs(prev => [...prev, doc]);
       setActiveId(doc.id);
@@ -285,7 +225,8 @@ function importFile(event) {
     alert("Access added for this demo session.");
   }
 
-  if (!editor || !activeDoc) return null;
+  if (loading) return <div className="app">Loading your cloud documents...</div>;
+  if (!editor || !activeDoc) return <div className="app">No document is available. Please refresh the page.</div>;
 
   const tool = (label, active, action, icon) => (
   <button
@@ -359,7 +300,7 @@ function importFile(event) {
           </div>
           <div className="top-actions">
             <span className="save-status">
-              <Check size={15} /> {saved ? "Saved locally" : "Saving..."}
+              <Check size={15} /> {saved ? "Saved to cloud" : "Saving..."}
             </span>
             <button className="share-btn" onClick={() => setShareOpen(true)}>
               <Share2 size={16} /> Share
@@ -398,7 +339,7 @@ function importFile(event) {
             <EditorContent editor={editor} className="tiptap" />
           </div>
           <div className="editor-footer">
-            Changes are stored in this browser · DocSpace
+            Changes are stored in Supabase · DocSpace
           </div>
         </section>
       </main>
